@@ -1,0 +1,1 @@
+This feature is an APISIX plugin and does not define any new external API contracts. The primary "contract" is the plugin's configuration schema, which is defined in `specs/001-request-signature-plugin/data-model.md`.

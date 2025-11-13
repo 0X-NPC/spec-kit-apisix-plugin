@@ -1,4 +1,6 @@
+.specify/
 .gemini/
+.qwen/
 .idea/
 .vscode/
 .DS_Store

@@ -1,4 +1,4 @@
-# Specification Quality Checklist: Request Body Signature Plugin
+# Specification Quality Checklist: Signature Body Transformer Plugin
 
 **Purpose**: Validate specification completeness and quality before proceeding to planning
 **Created**: 2025-11-12

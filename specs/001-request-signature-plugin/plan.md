@@ -1,13 +1,13 @@
-# Implementation Plan: [FEATURE]
+# Implementation Plan: Signature Body Transformer Plugin
 
-**Branch**: `[###-feature-name]` | **Date**: [DATE] | **Spec**: [link]
-**Input**: Feature specification from `/specs/[###-feature-name]/spec.md`
+**Branch**: `001-request-signature-plugin` | **Date**: 2025-11-13 | **Spec**: spec.md
+**Input**: Feature specification from `/specs/001-request-signature-plugin/spec.md`
 
 **Note**: This template is filled in by the `/speckit.plan` command. See `.specify/templates/commands/plan.md` for the execution workflow.
 
 ## Summary
 
-[Extract from feature spec: primary requirement + technical approach from research]
+This plan outlines the implementation of the Signature Body Transformer Plugin for APISIX. The plugin will modify the request body after authentication by wrapping the original body, adding configurable static parameters, and calculating a digital signature using MD5. It executes in the rewrite phase of the APISIX request lifecycle and is designed to run only after successful authentication. The plugin also handles Content-Length header updates when the request body is modified, preserving chunked transfer encoding when present.
 
 ## Technical Context
 
@@ -31,17 +31,17 @@
 
 *GATE: Must pass before Phase 0 research. Re-check after Phase 1 design.*
 
-- **[ ] Principle I: APISIX 3.12+ Compatibility**: Does the plan target APISIX v3.12.0+ exclusively?
-- **[ ] Principle II: Stability and Reliability**: Does the design include comprehensive error handling and logging strategies?
-- **[ ] Principle III: Performance by Design**: Does the plan address performance considerations, such as avoiding blocking operations and including benchmarks?
-- **[ ] Principle IV: Code Structure and Naming Conventions**: Does the plan specify the correct plugin directory (`plugins/`) and a filename that matches the plugin name?
+- **[ ] Principle I: APISIX 3.12+ Compatibility**: Does the plan target APISIX v3.12.0+ exclusively? (YES - targeting APISIX 3.12+)
+- **[ ] Principle II: Stability and Reliability**: Does the design include comprehensive error handling and logging strategies? (YES - includes error handling for all edge cases)
+- **[ ] Principle III: Performance by Design**: Does the plan address performance considerations, such as avoiding blocking operations and including benchmarks? (YES - <5ms latency requirement)
+- **[ ] Principle IV: Code Structure and Naming Conventions**: Does the plan specify the correct plugin directory (`plugins/`) and a filename that matches the plugin name? (YES - plugin file will be plugins/signature-body-transformer.lua)
 
 ## Project Structure
 
 ### Documentation (this feature)
 
 ```text
-specs/[###-feature]/
+specs/001-request-signature-plugin/
 ├── plan.md              # This file (/speckit.plan command output)
 ├── research.md          # Phase 0 output (/speckit.plan command)
 ├── data-model.md        # Phase 1 output (/speckit.plan command)
@@ -51,51 +51,22 @@ specs/[###-feature]/
 ```
 
 ### Source Code (repository root)
-<!--
-  ACTION REQUIRED: Replace the placeholder tree below with the concrete layout
-  for this feature. Delete unused options and expand the chosen structure with
-  real paths (e.g., apps/admin, packages/something). The delivered plan must
-  not include Option labels.
--->
 
 ```text
-# [REMOVE IF UNUSED] Option 1: Single project (DEFAULT)
-src/
-├── models/
-├── services/
-├── cli/
-└── lib/
+# APISIX plugin structure
+plugins/
+└── signature-body-transformer.lua    # Main plugin implementation
 
-tests/
-├── contract/
-├── integration/
-└── unit/
+t/
+└── plugins/
+    └── test-signature-body-transformer.t    # Integration tests using test-nginx
 
-# [REMOVE IF UNUSED] Option 2: Web application (when "frontend" + "backend" detected)
-backend/
-├── src/
-│   ├── models/
-│   ├── services/
-│   └── api/
-└── tests/
-
-frontend/
-├── src/
-│   ├── components/
-│   ├── pages/
-│   └── services/
-└── tests/
-
-# [REMOVE IF UNUSED] Option 3: Mobile + API (when "iOS/Android" detected)
-api/
-└── [same as backend above]
-
-ios/ or android/
-└── [platform-specific structure: feature modules, UI flows, platform tests]
+docs/
+└── plugins/
+    └── signature-body-transformer.md        # Plugin documentation
 ```
 
-**Structure Decision**: [Document the selected structure and reference the real
-directories captured above]
+**Structure Decision**: APISIX plugin structure following official APISIX plugin development guidelines. Plugin will be implemented as a single Lua file in the plugins directory with corresponding tests in t/plugins/ and documentation in docs/plugins/.
 
 ## Complexity Tracking
 
@@ -103,5 +74,3 @@ directories captured above]
 
 | Violation | Why Needed | Simpler Alternative Rejected Because |
 |-----------|------------|-------------------------------------|
-| [e.g., 4th project] | [current need] | [why 3 projects insufficient] |
-| [e.g., Repository pattern] | [specific problem] | [why direct DB access insufficient] |

@@ -1,9 +1,10 @@
-# Feature Specification: Request Body Signature Plugin
+# Feature Specification: Signature Body Transformer Plugin
 
 **Feature Branch**: `001-request-signature-plugin`  
 **Created**: 2025-11-12  
 **Status**: Draft  
 **Input**: User description: "开发一个请求体重写插件，插件需要在APISIX认证插件之后执行（注意优先级），在认证通过之后，再根据请求参数进行自定义签名计算，生成签名值并设置到请求体（RequestBody中），具体业务规则是：
+0.检查请求METHOD，如果不是POST、PUT、PATCH、DELETE则[405]编码拒绝请求；检查请求Content-Type，如果不是JSON格式，[400]编码拒绝该请求；
 1.原始请求体Body内容作为重写后请求体（RequestBody）JSON对象的指定属性（支持自定义配置属性名，比如：body属性）；如果配置成content则原始请求体数据作为content属性值转发到上游接口进行调用；
 2.支持配置appId、apiKey等重写到请求Body JSON对象属性的键值对，并且可以配置是否写入对象中；
 3.支持配置签名是否生成、支持配置签名密钥、支持配置签名属性名称，如果生成签名则签名值也写入到Body指定属性中；
@@ -20,6 +21,9 @@
 - Q: How should the plugin behave if its configuration is invalid? → A: Block the request: If the configuration is invalid, return an HTTP 500 Internal Server Error and log a critical error message.
 - Q: How should the plugin handle missing parameters required for signature calculation? → A: Reject the request: If any required parameter for signature calculation is missing, the plugin should stop processing and return an HTTP 400 Bad Request error.
 
+### Session 2025-11-13
+- Q: How should the plugin handle requests with non-allowed methods or non-JSON content types? → A: The plugin should check the request METHOD and Content-Type header, rejecting with HTTP 405 for non-allowed methods (only POST, PUT, PATCH, DELETE are allowed) and HTTP 400 for non-JSON content types.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Secure Upstream Service (Priority: P1)
@@ -32,14 +36,17 @@ As an API developer, I want to secure an upstream service by adding a custom sig
 
 **Acceptance Scenarios**:
 
-1. **Given** a request passes APISIX authentication, **When** the request is processed by the `request-signature-plugin`, **Then** a new signature field is calculated and added to the request body before it is sent to the upstream service.
-2. **Given** a request fails APISIX authentication, **When** the request is processed, **Then** the `request-signature-plugin` is not executed, and the request is rejected by the authentication plugin.
-3. **Given** the `request-signature-plugin` is enabled on a route, **When** a request matches that route, **Then** the plugin executes with a higher priority than the upstream routing phase but a lower priority than the authentication phase.
+1. **Given** a request passes APISIX authentication, **When** the request is processed by the `signature-body-transformer` plugin, **Then** a new signature field is calculated and added to the request body before it is sent to the upstream service.
+2. **Given** a request fails APISIX authentication, **When** the request is processed, **Then** the `signature-body-transformer` plugin is not executed, and the request is rejected by the authentication plugin.
+3. **Given** the `signature-body-transformer` plugin is enabled on a route, **When** a request matches that route, **Then** the plugin executes with a higher priority than the upstream routing phase but a lower priority than the authentication phase.
 
 ### Edge Cases
 - If the original request body is not a valid JSON object, the plugin MUST reject the request with an HTTP 400 Bad Request error.
 - If the plugin configuration is invalid (e.g., missing a required secret key), the plugin MUST return an HTTP 500 Internal Server Error and log a critical error message.
 - If any parameter required for signature calculation is missing from the original request body, the plugin MUST reject the request with an HTTP 400 Bad Request error.
+- If the HTTP request method is not one of POST, PUT, PATCH, or DELETE, the plugin MUST reject the request with an HTTP 405 Method Not Allowed error.
+- If the Content-Type is not application/json, the plugin MUST reject the request with an HTTP 400 Bad Request error.
+- The plugin does not manually update the Content-Length header after request body modification, relying on APISIX's default behavior.
 
 ## Requirements *(mandatory)*
 
@@ -62,6 +69,8 @@ As an API developer, I want to secure an upstream service by adding a custom sig
     4.  Concatenate the sorted keys and their corresponding values into a single string (format: `key1value1key2value2...`).
     5.  Append the configured secret key to the end of this string.
     6.  Calculate the MD5 hash of the final string to produce the signature.
+- **FR-012**: The plugin MUST verify that the HTTP method is one of POST, PUT, PATCH, or DELETE, and return HTTP 405 error for other methods.
+- **FR-013**: The plugin MUST verify that the Content-Type header indicates JSON format (contains "application/json"), and return HTTP 400 error for non-JSON content types.
 
 ## Success Criteria *(mandatory)*
 

@@ -1,0 +1,86 @@
+# API Contract: Code-Tagger-Logger Plugin Enhanced with JSON Sub-Attribute Matching
+
+## Configuration Schema
+
+The plugin configuration schema is extended to support nested attribute matching using the existing code_name parameter. All other existing parameters from the original plugin implementation are preserved.
+
+### Plugin Configuration Object
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "code_name": {
+      "type": "string",
+      "description": "Attribute name/path to match in response body, supporting dot notation for nested access (e.g., 'data.bizCode', 'result.payload.code') or simple name for top-level access (e.g., 'status', 'code')"
+    },
+    "match_tag": {
+      "type": "integer",
+      "description": "Value to match for positive identification, maintaining original type, default and behavior"
+    },
+    "not_match_tag": {
+      "type": "integer",
+      "description": "Value to match for negative identification, maintaining original type, default and behavior"
+    },
+    "none_match": {
+      "type": "number",
+      "description": "Numeric value to return when code_name path does not exist or response is not valid JSON, defaults to 9",
+      "default": 9
+    }
+  },
+  "required": ["code_name"],
+  "additionalProperties": true
+}
+```
+
+### Example Configuration
+
+```json
+{
+  "code_name": "data.bizCode",
+  "match_tag": "SUCCESS",
+  "not_match_tag": "FAILED",
+  "none_match": 9
+}
+```
+
+## Processing Contract
+
+### Input
+- HTTP response body as string
+- Plugin configuration object (as defined above)
+
+### Processing Rules
+1. If the response body is valid JSON:
+   - If the code_name path exists in the JSON structure, extract its value
+   - If the path does not exist, set the code_name parameter value to the `not_match_tag` parameter value (i.e., marked as mismatch)
+2. If the response body is not valid JSON:
+   - Return `none_match` value
+3. If the JSON is malformed:
+   - Return `none_match` value
+
+### Output
+- Processed attribute value that can be compared with match_tag and not_match_tag for logging or other purposes as per the original plugin functionality
+- Performance: Additional processing time should not exceed 5ms per request
+
+## Error Handling Contract
+
+### Non-JSON Response
+- Input: Non-JSON response body
+- Output: Returns `none_match` value
+- Error: No exception thrown, processing continues normally
+
+### Malformed JSON
+- Input: Malformed JSON response body
+- Output: Returns `none_match` value
+- Error: No exception thrown, processing continues normally
+
+### Missing Path
+- Input: Valid JSON without the requested code_name path
+- Output: Sets the code_name parameter value to the `not_match_tag` parameter value (i.e., marked as mismatch)
+- Error: No exception thrown, processing continues normally
+
+### Deep Nesting
+- Input: JSON with deep nesting structures
+- Output: Attribute value at the code_name path, or sets the code_name parameter value to the `not_match_tag` parameter value if path doesn't exist
+- Performance: Processing time may increase with depth but should remain within 5ms limit

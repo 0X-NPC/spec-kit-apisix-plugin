@@ -1,6 +1,9 @@
 --
 -- ** 文件日志增强插件 **
 -- 功能说明：
+-- V0.2 - 2025/11/14
+-- 1. 增加响应体多层嵌套场景子对象属性值匹配支持（注意：不支持非完整JSON数据格式降级为正则匹配模式）
+--
 -- V0.1
 -- 1. 解析请求原始响应结果（只支持JSON格式响应），判断结果中是否包含指定的属性值，如果包含则添加新的指定属性到访问日志中。
 -- 2. 属性匹配有增强实现处理
@@ -49,7 +52,8 @@ local schema = {
         },
         tag_name = { type = "string", default = "code_tag" },
         match_tag = { type = "integer", default = 1 },
-        not_match_tag = { type = "integer", default = 0 }
+        not_match_tag = { type = "integer", default = 0 },
+        none_match = { type = "integer", default = 9 }
     },
     required = {"path"}
 }
@@ -66,7 +70,7 @@ local metadata_schema = {
 
 
 local _M = {
-    version = 0.1,
+    version = 0.2,
     priority = 99,
     name = plugin_name,
     schema = schema,
@@ -245,6 +249,31 @@ local function safe_truncate_utf8(str)
     return ""
 end
 
+-- Function to resolve JSON paths using dot notation (e.g. "data.bizCode")
+local function get_nested_value(json_obj, path)
+    if not path or path == "" then
+        return json_obj
+    end
+
+    -- Split path by dots
+    local keys = {}
+    for key in string.gmatch(path, "[^%.]+") do
+        table.insert(keys, key)
+    end
+
+    local current = json_obj
+    for _, key in ipairs(keys) do
+        if current and type(current) == "table" then
+            current = current[key]
+        else
+            -- Path doesn't exist, return not_match_tag as per spec
+            return nil
+        end
+    end
+
+    return current
+end
+
 function _M.log(conf, ctx)
     local entry = log_util.get_log_entry(plugin_name, conf, ctx)
     if entry == nil then
@@ -255,22 +284,33 @@ function _M.log(conf, ctx)
     if ngx.status == 200 then
         -- check if response body is json format
         local code_resp_json = 0
-        local json_body = core.json.decode(ctx.resp_body or "")
-        -- check if response body contains code field
-        if json_body and json_body[conf.code_name] then
+        local success, json_parse = pcall(core.json.decode, ctx.resp_body or "")
+        if success and json_parse then
             code_resp_json = 1
-            -- check if code value is in the code_values list
-            if conf.code_hash[json_body[conf.code_name]] then
-                -- if matched, set the tag to match
-                tag = conf.match_tag
+            -- Use the get_nested_value function to handle both simple and nested paths
+            local extracted_value = get_nested_value(json_parse, conf.code_name)
+
+            if extracted_value ~= nil then
+                -- check if extracted value is in the code_values list
+                if conf.code_hash[extracted_value] then
+                    -- if matched, set the tag to match
+                    tag = conf.match_tag
+                end
+            else
+                -- If the path doesn't exist in valid JSON, set code_name parameter value to not_match_tag (as per spec)
+                tag = conf.not_match_tag
             end
         else
+            -- if response body is malformed JSON or not valid JSON, return none_match value
+            tag = conf.none_match
+
             -- if response body is too huge, fast truncate string in utf8 encoding
             if ctx.resp_body and entry.response.body then
                 entry.response.body = safe_truncate_utf8(entry.response.body);
             end
             -- other data format, use regex to match, PCRE regex example: [[(,|{)\s*\\?"code\\?"\s*:\s*(-?\d+)\s*(,|})]]
             -- example response body: `,\"code\":0,`
+            -- Note: For malformed JSON, this regex will not work properly as it expects a JSON format
             local pattern = [[(,|{)\s*\\?"]] .. conf.code_name .. [[\\?"\s*:\s*(-?\d+)\s*(,|})]]
             local m, err = ngx.re.match((ctx.resp_body or ""), pattern, "jo")
             if m then

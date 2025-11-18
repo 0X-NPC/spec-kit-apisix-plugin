@@ -301,9 +301,6 @@ function _M.log(conf, ctx)
                 tag = conf.not_match_tag
             end
         else
-            -- if response body is malformed JSON or not valid JSON, return none_match value
-            tag = conf.none_match
-
             -- if response body is too huge, fast truncate string in utf8 encoding
             if ctx.resp_body and entry.response.body then
                 entry.response.body = safe_truncate_utf8(entry.response.body);
@@ -320,6 +317,9 @@ function _M.log(conf, ctx)
                 if is_match then
                     tag = conf.match_tag
                 end
+            else
+                -- if response body is malformed JSON or not valid JSON, and cant find the schema by regex, set the tag to none_match
+                tag = conf.none_match
             end
         end
         -- set the code_resp_json to log entry
